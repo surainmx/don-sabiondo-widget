@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Para consultar el clima en Open-Meteo (gratis, sin API key). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <!-- Pantalla mínima: explica el widget y da los botones de permiso
+             (acceso a notificaciones para la animación de correo y fijar el widget). -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- El widget (Glance). -->
+        <receiver
+            android:name=".DonSabiondoWidgetReceiver"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/don_sabiondo_widget_info" />
+        </receiver>
+
+        <!-- Escucha las notificaciones de Gmail para disparar la animación
+             del zorro sacando la carta del buzón. Requiere que el usuario
+             conceda "Acceso a notificaciones" en Ajustes (la app lo guía).
+             Si no se concede, el servicio nunca recibe nada y el widget
+             sigue funcionando normal, solo sin la animación. -->
+        <service
+            android:name=".MailListenerService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+    </application>
+</manifest>

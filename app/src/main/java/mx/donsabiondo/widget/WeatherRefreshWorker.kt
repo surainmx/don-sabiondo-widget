@@ -1,0 +1,84 @@
+package mx.donsabiondo.widget
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/**
+ * Consulta el clima actual de Querétaro en Open-Meteo (gratis, sin API key)
+ * y actualiza el widget con la variante del zorro que corresponde.
+ * Corre cada ~2 horas (trabajo periódico) y una vez al agregar el widget.
+ */
+class WeatherRefreshWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result {
+        return try {
+            val (imageRes, text) = fetchWeather()
+            WidgetStore.saveWeather(applicationContext, imageRes, text)
+            WidgetUpdater.updateAll(applicationContext, imageRes, text)
+            Result.success()
+        } catch (e: Exception) {
+            // Si falla (sin internet, etc.) no se reintenta agresivamente:
+            // el próximo ciclo periódico lo intenta de nuevo.
+            Result.success()
+        }
+    }
+
+    private fun fetchWeather(): Pair<Int, String> {
+        val url = URL(
+            "https://api.open-meteo.com/v1/forecast" +
+                "?latitude=20.59&longitude=-100.39" +
+                "&current=temperature_2m,weather_code,wind_speed_10m,is_day" +
+                "&timezone=America%2FMexico_City"
+        )
+        val conn = url.openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 10_000
+        val json = conn.inputStream.bufferedReader().use { it.readText() }
+        val current = JSONObject(json).getJSONObject("current")
+        val temp = current.getDouble("temperature_2m")
+        val code = current.getInt("weather_code")
+        val wind = current.getDouble("wind_speed_10m")
+        val isDay = current.getInt("is_day") == 1
+        val imageRes = WeatherMapper.map(code, temp, wind, isDay)
+        val text = "${temp.roundToInt()}° · ${WeatherMapper.label(code)}"
+        return imageRes to text
+    }
+
+    companion object {
+        private const val UNIQUE_NAME = "weather-refresh"
+
+        fun enqueue(context: Context, immediate: Boolean) {
+            val workManager = WorkManager.getInstance(context)
+            val periodic = PeriodicWorkRequestBuilder<WeatherRefreshWorker>(2, TimeUnit.HOURS)
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                )
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                UNIQUE_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                periodic
+            )
+            if (immediate) {
+                workManager.enqueue(OneTimeWorkRequestBuilder<WeatherRefreshWorker>().build())
+            }
+        }
+    }
+}

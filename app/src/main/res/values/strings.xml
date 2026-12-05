@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Don Sabiondo Widget</string>
+    <string name="widget_desc">El zorro Don Sabiondo cambia según el clima de Querétaro. Tócalo para abrir muse.ai.</string>
+</resources>
