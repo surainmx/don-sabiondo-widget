@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
@@ -44,6 +45,12 @@ class FieldWallpaperService : WallpaperService() {
         private var surfaceW = 0
         private var surfaceH = 0
 
+        // Partículas animadas (lluvia, nieve, hojas) sobre la imagen.
+        private val particles = WeatherParticles()
+        private var visible = false
+        private var lastFrameMs = 0L
+        private var nextRes = 0
+
         private val weatherReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 refreshImage(fade = true)
@@ -60,9 +67,24 @@ class FieldWallpaperService : WallpaperService() {
                     currentBitmap?.recycle()
                     currentBitmap = nextBitmap
                     nextBitmap = null
+                    currentRes = nextRes
                 }
                 draw()
                 if (fading) handler.postDelayed(this, 40)
+            }
+        }
+
+        // Bucle de partículas: ~30 fps, solo mientras el fondo está visible.
+        private val particleStep = object : Runnable {
+            override fun run() {
+                if (!visible || particles.currentMode() == WeatherParticles.Mode.NONE) return
+                val now = SystemClock.uptimeMillis()
+                val dt = if (lastFrameMs == 0L) 0.033f
+                else ((now - lastFrameMs) / 1000f).coerceIn(0f, 0.1f)
+                lastFrameMs = now
+                particles.update(dt)
+                draw()
+                handler.postDelayed(this, 33)
             }
         }
 
@@ -85,6 +107,7 @@ class FieldWallpaperService : WallpaperService() {
                 // Ya no estaba registrado.
             }
             handler.removeCallbacks(fadeStep)
+            handler.removeCallbacks(particleStep)
             currentBitmap?.recycle()
             nextBitmap?.recycle()
             currentBitmap = null
@@ -100,22 +123,30 @@ class FieldWallpaperService : WallpaperService() {
             // Re-escalar las imágenes al nuevo tamaño de superficie.
             currentBitmap = currentBitmap?.let { rescale(it) }
             nextBitmap = nextBitmap?.let { rescale(it) }
+            // Re-sembrar las partículas al nuevo tamaño.
+            particles.setMode(particles.currentMode(), surfaceW, surfaceH)
             draw()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             super.onSurfaceDestroyed(holder)
             handler.removeCallbacks(fadeStep)
+            handler.removeCallbacks(particleStep)
             fading = false
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
             super.onVisibilityChanged(visible)
+            this.visible = visible
             if (visible) {
                 // Al volver a verse, comprobar si el clima cambió mientras
                 // el fondo no estaba visible.
                 refreshImage(fade = false)
                 draw()
+                startParticles()
+            } else {
+                // Invisible: parar la animación para no gastar batería.
+                stopParticles()
             }
         }
 
@@ -141,10 +172,12 @@ class FieldWallpaperService : WallpaperService() {
             if (fade && currentBitmap != null && surfaceW > 0) {
                 nextBitmap?.recycle()
                 nextBitmap = scaled
+                nextRes = res
                 fadeProgress = 0f
                 fading = true
                 handler.removeCallbacks(fadeStep)
                 handler.post(fadeStep)
+                updateParticlesFor(res)
             } else {
                 currentBitmap?.recycle()
                 nextBitmap?.recycle()
@@ -152,6 +185,7 @@ class FieldWallpaperService : WallpaperService() {
                 fading = false
                 currentBitmap = scaled
                 currentRes = res
+                updateParticlesFor(res)
                 draw()
             }
         }
@@ -188,6 +222,8 @@ class FieldWallpaperService : WallpaperService() {
                 if (fading && next != null) {
                     drawBitmap(canvas, next, fadeProgress)
                 }
+                // Partículas animadas (lluvia, nieve u hojas) encima.
+                particles.draw(canvas)
             } finally {
                 if (canvas != null) {
                     try {
@@ -197,6 +233,33 @@ class FieldWallpaperService : WallpaperService() {
                     }
                 }
             }
+        }
+
+        /** Qué animación toca según la imagen del clima actual. */
+        private fun modeFor(res: Int): WeatherParticles.Mode = when (res) {
+            R.drawable.wallpaper_day_rain,
+            R.drawable.wallpaper_night_rain -> WeatherParticles.Mode.RAIN
+            R.drawable.wallpaper_snow -> WeatherParticles.Mode.SNOW
+            R.drawable.wallpaper_day_wind -> WeatherParticles.Mode.LEAVES
+            else -> WeatherParticles.Mode.NONE
+        }
+
+        /** Ajusta las partículas a la imagen nueva y arranca o para el bucle. */
+        private fun updateParticlesFor(res: Int) {
+            particles.setMode(modeFor(res), surfaceW, surfaceH)
+            if (particles.currentMode() == WeatherParticles.Mode.NONE) stopParticles()
+            else startParticles()
+        }
+
+        private fun startParticles() {
+            if (!visible || particles.currentMode() == WeatherParticles.Mode.NONE) return
+            handler.removeCallbacks(particleStep)
+            lastFrameMs = 0L
+            handler.post(particleStep)
+        }
+
+        private fun stopParticles() {
+            handler.removeCallbacks(particleStep)
         }
 
         /** Dibuja el bitmap cubriendo la superficie, con parallax horizontal. */

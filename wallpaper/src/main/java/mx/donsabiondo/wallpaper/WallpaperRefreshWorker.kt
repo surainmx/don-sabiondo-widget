@@ -47,7 +47,7 @@ class WallpaperRefreshWorker(
         val url = URL(
             "https://api.open-meteo.com/v1/forecast" +
                 "?latitude=20.59&longitude=-100.39" +
-                "&current=temperature_2m,weather_code,wind_speed_10m,is_day" +
+                "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day" +
                 "&timezone=America%2FMexico_City"
         )
         val conn = url.openConnection() as HttpURLConnection
@@ -56,11 +56,19 @@ class WallpaperRefreshWorker(
         val json = conn.inputStream.bufferedReader().use { it.readText() }
         val current = JSONObject(json).getJSONObject("current")
         val temp = current.getDouble("temperature_2m")
+        // Sensación térmica: temperatura aparente si viene, si no la normal.
+        val feelsLike = if (current.has("apparent_temperature") &&
+            !current.isNull("apparent_temperature")
+        ) {
+            current.getDouble("apparent_temperature")
+        } else {
+            temp
+        }
         val code = current.getInt("weather_code")
         val wind = current.getDouble("wind_speed_10m")
         val isDay = current.getInt("is_day") == 1
-        val imageRes = WallpaperMapper.map(code, wind, isDay)
-        val text = "${temp.roundToInt()}° · ${WallpaperMapper.label(code, isDay)}"
+        val imageRes = WallpaperMapper.map(code, wind, isDay, feelsLike)
+        val text = "${temp.roundToInt()}° · ${WallpaperMapper.label(code, isDay, feelsLike)}"
         return imageRes to text
     }
 

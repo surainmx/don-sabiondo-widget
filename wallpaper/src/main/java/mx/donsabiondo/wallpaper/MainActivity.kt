@@ -34,8 +34,10 @@ class MainActivity : Activity() {
         val info = TextView(this).apply {
             text = "Un campo con una casita al fondo, que cambia con el clima " +
                 "de Querétaro: día soleado, nublado, lluvia, viento, nieve, " +
-                "y de noche el cielo se oscurece y se prenden las luces de " +
-                "la casita. Siempre es el mismo lugar, solo cambia el clima. " +
+                "frío y calor, y de noche el cielo se oscurece y se prenden " +
+                "las luces de la casita. Cuando llueve caen gotas, cuando " +
+                "nieva caen copos y con viento vuelan hojas por el campo. " +
+                "Siempre es el mismo lugar, solo cambia el clima. " +
                 "Se actualiza solo cada 2 horas.\n\n" +
                 "Clima actual: ${WallpaperStore.getWeatherText(this@MainActivity)}"
             textSize = 16f
