@@ -60,6 +60,88 @@ muestra la temperatura y una etiqueta corta (por ejemplo, `18° · Despejado`).
 ## Instalar el APK
 
 1. Pasar el archivo `app-debug.apk` al teléfono (por USB, Drive, WhatsApp, etc.).
+
+---
+
+# Fondo animado "Campo Animado"
+
+Segunda app del mismo proyecto: un **live wallpaper** de un campo con una
+casita de campo al fondo, SIN el zorro y sin personajes. Es siempre el mismo
+lugar: la imagen cambia según el clima de Querétaro y distingue el día de
+la noche.
+
+## Qué hace
+
+- **Clima en vivo (Querétaro):** consulta Open-Meteo (gratis, sin API key)
+  cada ~2 horas y muestra la imagen del campo que corresponde.
+- **Día y noche:** con `is_day` de Open-Meteo. De noche el cielo se oscurece,
+  salen la luna y las estrellas, y se prenden las luces de la casita.
+- **Fundido suave** al cambiar de imagen y **parallax** leve al deslizar
+  entre pantallas de inicio.
+
+## Mapa clima → imagen
+
+| Condición (Open-Meteo) | Imagen |
+|---|---|
+| Nieve (códigos 71, 73, 75, 77, 85, 86) | `wallpaper_snow` — campo nevado, copos cayendo |
+| Lluvia / llovizna / tormenta (51–57, 61–67, 80–82, 95, 96, 99) de día | `wallpaper_day_rain` — lluvia, sendero mojado |
+| Lluvia / llovizna / tormenta de noche | `wallpaper_night_rain` — lluvia de noche, casita iluminada |
+| Viento ≥ 25 km/h | `wallpaper_day_wind` — pasto inclinado, hojas volando |
+| Noche (`is_day = 0`) despejada | `wallpaper_night_clear` — luna, estrellas, casita con luz |
+| Nublado / niebla (1, 2, 3, 45, 48) de día | `wallpaper_day_cloudy` — cielo gris cubierto |
+| Lo demás (día despejado) | `wallpaper_day_sunny` — campo soleado |
+
+Prioridad: nieve > lluvia > viento > noche > nublado > día soleado.
+
+## Archivos
+
+- `wallpaper/images/` — arte fuente en alta resolución (1152×2048 PNG):
+  `day_sunny.png`, `day_cloudy.png`, `day_rain.png`, `day_wind.png`,
+  `night_clear.png`, `night_rain.png`, `snow.png`. Todas se generaron
+  editando la misma imagen base, así que es el mismo campo y la misma
+  casita en las 7. (También quedan ahí los PNG originales de la herramienta
+  de generación, con nombres `media-generation-...`.)
+- `wallpaper/` — módulo Android (Kotlin, paquete `mx.donsabiondo.wallpaper`).
+  Las imágenes que usa la app están en
+  `wallpaper/src/main/res/drawable-nodpi/` como JPEG q88 (3.17 MB en total)
+  y el icono en `wallpaper/src/main/res/mipmap-*/` (recorte de la imagen de
+  día soleado).
+- `wallpaper/src/main/java/mx/donsabiondo/wallpaper/` — código:
+  - `FieldWallpaperService.kt` — el live wallpaper (dibuja, fundido, parallax).
+  - `WallpaperMapper.kt` — el mapa clima → imagen (la tabla de arriba).
+  - `WallpaperRefreshWorker.kt` — consulta Open-Meteo cada ~2 h.
+  - `WallpaperStore.kt` — guarda la última imagen elegida.
+  - `MainActivity.kt` — pantalla mínima con el botón para activarlo.
+- El workflow `.github/workflows/build-apk.yml` compila AMBOS módulos
+  (`assembleDebug`) y publica los dos APK (`app-debug.apk` y
+  `wallpaper-debug.apk`) en el artefacto y en el Release.
+
+## Instalar y activar el fondo
+
+1. Pasar el archivo `wallpaper-debug.apk` al teléfono e instalarlo igual
+   que el del widget.
+2. Abrir la app "Campo Animado" una vez y tocar "Poner como fondo de
+   pantalla". O ir a Ajustes > Fondo de pantalla > Fondos animados >
+   Campo Animado.
+3. Si no hay internet en ese momento, el fondo muestra la última imagen
+   conocida (o el día soleado la primera vez) hasta el siguiente refresco.
+
+## Limitaciones conocidas
+
+- Igual que el widget: el APK no se puede compilar en esta VM (el demonio
+  de Gradle no funciona aquí); se compila en GitHub Actions con el workflow
+  del proyecto.
+- El cambio de imagen es un fundido entre dos fotos fijas, no una animación
+  continua (la lluvia o la nieve no se mueven; solo cambia la escena).
+
+## Reconstruir el APK
+
+- **En Android Studio (recomendado):** abrir esta carpeta como proyecto, dejar
+  que Gradle sincronice (descarga AGP 8.5.2, Kotlin 2.0.21, Glance 1.1.1 y
+  WorkManager 2.9.0) y Build > Build App Bundle(s) / APK(s) > Build APK(s).
+  El APK sale en `app/build/outputs/apk/debug/app-debug.apk`.
+- **En línea de comandos (en una máquina normal):** `./build.sh` (usa el
+  `gradlew` incluido; en esta VM el script lee además el proxy del entorno).
 2. En el teléfono, abrir el archivo. Si pide permiso, activar "Permitir instalar
    aplicaciones desconocidas" para esa app (Chrome/Archivos) y volver a tocar el APK.
 3. Abrir la app "Don Sabiondo Widget" una vez (aparece en el cajón de apps).

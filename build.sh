@@ -29,4 +29,5 @@ fi
 # shellcheck disable=SC2086
 ./gradlew assembleDebug $PROXY_ARGS "$@"
 echo ""
-echo "APK: app/build/outputs/apk/debug/app-debug.apk"
+echo "APKs: app/build/outputs/apk/debug/app-debug.apk"
+echo "      wallpaper/build/outputs/apk/debug/wallpaper-debug.apk"

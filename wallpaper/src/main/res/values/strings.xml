@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Campo Animado</string>
+    <string name="wallpaper_description">Un campo con una casita al fondo que cambia con el clima de Querétaro y distingue el día de la noche.</string>
+</resources>

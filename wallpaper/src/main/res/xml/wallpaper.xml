@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:thumbnail="@drawable/wallpaper_day_sunny"
+    android:description="@string/wallpaper_description"
+    android:settingsActivity="mx.donsabiondo.wallpaper.MainActivity" />

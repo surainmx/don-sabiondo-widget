@@ -5,6 +5,7 @@
 .DS_Store
 /build/
 app/build/
+wallpaper/build/
 captures
 .externalNativeBuild
 .cxx
